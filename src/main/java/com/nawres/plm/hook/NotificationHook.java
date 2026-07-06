@@ -18,8 +18,8 @@ public class NotificationHook implements TransitionHook {
     private static final Logger log = LoggerFactory.getLogger(NotificationHook.class);
 
     @Override
-    public void afterTransition(ChangeRequest cr, ChangeState from, ChangeState to) {
-        String target = cr.getAssignee() != null ? cr.getAssignee() : "nobody (no assignee set)";
-        log.info("would notify {} that {} is now {}", target, cr.getNumber(), to);
+    public void afterTransition(ChangeRequest cr, ChangeState from, ChangeState to, String actor) {
+        String recipient = cr.getAssignee() != null ? cr.getAssignee() : "nobody (no assignee set)";
+        log.info("would notify {} that {} moved {} to {}", recipient, actor, cr.getNumber(), to);
     }
 }

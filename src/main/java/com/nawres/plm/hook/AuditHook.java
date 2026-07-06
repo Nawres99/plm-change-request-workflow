@@ -1,24 +1,29 @@
 package com.nawres.plm.hook;
 
+import com.nawres.plm.domain.AuditAction;
 import com.nawres.plm.domain.ChangeRequest;
 import com.nawres.plm.domain.ChangeState;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.nawres.plm.service.AuditService;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Records that a transition happened. For now it only logs; stage 4 turns this into
- * a real audit trail written to the database.
+ * Writes an audit row whenever a request changes state. This runs inside the same
+ * transaction as the transition, so the state change and its audit entry are saved
+ * together or not at all.
  */
 @Component
 @Order(20)
 public class AuditHook implements TransitionHook {
 
-    private static final Logger log = LoggerFactory.getLogger(AuditHook.class);
+    private final AuditService auditService;
+
+    public AuditHook(AuditService auditService) {
+        this.auditService = auditService;
+    }
 
     @Override
-    public void afterTransition(ChangeRequest cr, ChangeState from, ChangeState to) {
-        log.info("audit: {} moved from {} to {}", cr.getNumber(), from, to);
+    public void afterTransition(ChangeRequest cr, ChangeState from, ChangeState to, String actor) {
+        auditService.record(cr, AuditAction.TRANSITIONED, from, to, actor, null);
     }
 }
