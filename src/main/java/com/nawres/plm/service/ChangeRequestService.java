@@ -3,6 +3,7 @@ package com.nawres.plm.service;
 import com.nawres.plm.domain.ChangeRequest;
 import com.nawres.plm.domain.ChangeState;
 import com.nawres.plm.domain.Priority;
+import com.nawres.plm.hook.TransitionHook;
 import com.nawres.plm.repository.ChangeRequestRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,9 +14,12 @@ import java.util.List;
 public class ChangeRequestService {
 
     private final ChangeRequestRepository repository;
+    private final List<TransitionHook> hooks;
 
-    public ChangeRequestService(ChangeRequestRepository repository) {
+    // Spring injects every TransitionHook bean here, already sorted by @Order.
+    public ChangeRequestService(ChangeRequestRepository repository, List<TransitionHook> hooks) {
         this.repository = repository;
+        this.hooks = hooks;
     }
 
     @Transactional
@@ -75,8 +79,9 @@ public class ChangeRequestService {
     }
 
     /**
-     * Move a change request to a new state. First the lifecycle map decides whether
-     * the move is structurally allowed, then the per-transition business rules run.
+     * Move a change request to a new state. The lifecycle map decides whether the
+     * move is structurally allowed, then the before-hooks can veto it, then the state
+     * changes and the after-hooks run their side effects.
      */
     @Transactional
     public ChangeRequest transition(Long id, ChangeState target) {
@@ -86,39 +91,16 @@ public class ChangeRequestService {
         if (!from.canTransitionTo(target)) {
             throw new IllegalTransitionException(from, target);
         }
-        validateTransition(cr, target);
+
+        for (TransitionHook hook : hooks) {
+            hook.beforeTransition(cr, target);
+        }
 
         cr.setState(target);
-        return cr;
-    }
 
-    // Business rules that go beyond "is this move on the map". In stage 3 this moves
-    // into a TransitionHook so it sits next to the other hooks.
-    private void validateTransition(ChangeRequest cr, ChangeState target) {
-        switch (target) {
-            case IN_REVIEW -> {
-                if (isBlank(cr.getDescription()) || isBlank(cr.getAffectedItem())) {
-                    throw new TransitionValidationException(
-                            "A change request needs a description and an affected item before review");
-                }
-            }
-            case APPROVED -> {
-                if (isBlank(cr.getAssignee())) {
-                    throw new TransitionValidationException("An assignee is required before approval");
-                }
-                if (cr.getAssignee().equals(cr.getRequester())) {
-                    throw new TransitionValidationException(
-                            "The assignee must be different from the requester");
-                }
-            }
-            default -> {
-                // RELEASED can only come from APPROVED, which the lifecycle map already enforces,
-                // so there is nothing extra to check here.
-            }
+        for (TransitionHook hook : hooks) {
+            hook.afterTransition(cr, from, target);
         }
-    }
-
-    private static boolean isBlank(String value) {
-        return value == null || value.isBlank();
+        return cr;
     }
 }
