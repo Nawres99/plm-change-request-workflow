@@ -6,6 +6,7 @@ import com.nawres.plm.domain.Priority;
 import com.nawres.plm.service.ChangeRequestService;
 import com.nawres.plm.web.dto.ChangeRequestResponse;
 import com.nawres.plm.web.dto.CreateChangeRequestRequest;
+import com.nawres.plm.web.dto.TransitionRequest;
 import com.nawres.plm.web.dto.UpdateChangeRequestRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -67,6 +68,14 @@ public class ChangeRequestController {
                 request.getDescription(),
                 request.getAssignee(),
                 request.getPriority());
+        return ChangeRequestResponse.from(cr);
+    }
+
+    // State changes only happen here, never through the plain update above.
+    @PostMapping("/{id}/transitions")
+    public ChangeRequestResponse transition(@PathVariable Long id,
+                                            @Valid @RequestBody TransitionRequest request) {
+        ChangeRequest cr = service.transition(id, request.getTargetState());
         return ChangeRequestResponse.from(cr);
     }
 
