@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: plm-change-request-workflow
+  datasource:
+    url: jdbc:postgresql://localhost:5432/plm
+    username: plm
+    password: plm
+  jpa:
+    hibernate:
+      # TODO: move to Flyway migrations before this is anything more than a toy.
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
